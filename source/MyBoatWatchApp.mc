@@ -164,7 +164,7 @@ var tideData as Array<Dictionary> = [
 
 function getTideInfo(targetDate) {
     for (var i = 0; i < tideData.size(); i += 1) {
-        if (tideData[i][:date] == targetDate) {
+        if (isSameDateKey(tideData[i][:date], targetDate)) {
             return tideData[i];
         }
     }
@@ -173,11 +173,19 @@ function getTideInfo(targetDate) {
 
 function getTideIndex(targetDate) {
     for (var i = 0; i < tideData.size(); i += 1) {
-        if (tideData[i][:date] == targetDate) {
+        if (isSameDateKey(tideData[i][:date], targetDate)) {
             return i;
         }
     }
     return -1;
+}
+
+function isSameDateKey(leftDate, rightDate) {
+    if (leftDate == null || rightDate == null) {
+        return false;
+    }
+
+    return leftDate.equals(rightDate);
 }
 
 function getTideInfoAt(index) as Dictionary? {
@@ -263,20 +271,17 @@ class MyBoatWatchApp extends Application.AppBase {
 
     var mSelectedTideIndex;
     var mSelectedPageOffset;
-    var mCurrentDate;
 
     function initialize() {
         AppBase.initialize();
         mSelectedTideIndex = 0;
         mSelectedPageOffset = 0;
-        mCurrentDate = null;
     }
 
     // onStart() is called on application start up
     function onStart(state as Dictionary?) as Void {
-        mCurrentDate = null;
         mSelectedPageOffset = 0;
-        refreshCurrentDateSelection(true);
+        mSelectedTideIndex = getSelectedTideIndex();
 
         if (getTideInfoAt(mSelectedTideIndex) != null) {
             System.println("DonnÃ©es de marÃ©es chargÃ©es.");
@@ -295,7 +300,15 @@ class MyBoatWatchApp extends Application.AppBase {
     }
 
     function getSelectedTideIndex() {
-        refreshCurrentDateSelection(false);
+        var firstIndex = getFirstSelectableTideIndex();
+        var lastIndex = getLastSelectableTideIndex();
+        var selectedIndex = firstIndex + getSelectedDayOffset();
+
+        if (selectedIndex > lastIndex) {
+            selectedIndex = lastIndex;
+        }
+
+        mSelectedTideIndex = selectedIndex;
         return mSelectedTideIndex;
     }
 
@@ -308,12 +321,10 @@ class MyBoatWatchApp extends Application.AppBase {
     }
 
     function isTodayGraphPage() {
-        refreshCurrentDateSelection(false);
         return mSelectedPageOffset == 0;
     }
 
     function changeSelectedTideIndex(delta) {
-        refreshCurrentDateSelection(false);
         var firstIndex = getFirstSelectableTideIndex();
         var maxPageOffset = getLastSelectableTideIndex() - firstIndex + 1;
         var nextPageOffset = mSelectedPageOffset + delta;
@@ -326,7 +337,7 @@ class MyBoatWatchApp extends Application.AppBase {
 
         if (nextPageOffset != mSelectedPageOffset) {
             mSelectedPageOffset = nextPageOffset;
-            mSelectedTideIndex = firstIndex + getSelectedDayOffset();
+            mSelectedTideIndex = getSelectedTideIndex();
             return true;
         }
 
@@ -334,7 +345,7 @@ class MyBoatWatchApp extends Application.AppBase {
     }
 
     function getFirstSelectableTideIndex() {
-        var todayIndex = getTideIndex(mCurrentDate != null ? mCurrentDate : getCurrentDate());
+        var todayIndex = getTideIndex(getCurrentDate());
 
         if (todayIndex >= 0) {
             return todayIndex;
@@ -351,35 +362,6 @@ class MyBoatWatchApp extends Application.AppBase {
         }
 
         return lastIndex;
-    }
-
-    function refreshCurrentDateSelection(force) {
-        var today = getCurrentDate();
-
-        if (!force && today == mCurrentDate) {
-            return;
-        }
-
-        mCurrentDate = today;
-        var firstIndex = getTideIndex(today);
-
-        if (firstIndex < 0) {
-            firstIndex = 0;
-        }
-
-        var lastIndex = firstIndex + 7;
-        if (lastIndex >= getTideCount()) {
-            lastIndex = getTideCount() - 1;
-        }
-
-        var maxPageOffset = lastIndex - firstIndex + 1;
-        if (mSelectedPageOffset < 0) {
-            mSelectedPageOffset = 0;
-        } else if (mSelectedPageOffset > maxPageOffset) {
-            mSelectedPageOffset = maxPageOffset;
-        }
-
-        mSelectedTideIndex = firstIndex + getSelectedDayOffset();
     }
 }
 
